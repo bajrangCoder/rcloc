@@ -1,0 +1,1414 @@
+# rcloc language definitions
+#
+# This file is compiled into the binary by build.rs. To add a language, append a
+# [[language]] table below and rebuild. The build fails with a clear message on
+# mistakes such as two languages claiming the same extension.
+#
+# Fields of a [[language]] table (all optional except `name`):
+#
+#   name        Display name, unique.
+#   color       "#rrggbb" marker color in the terminal table.
+#   extends     A preset below to inherit comment/string syntax from.
+#               Any field set on the language overrides the preset's.
+#   line        Line-comment markers, e.g. ["//"].
+#   block       Block-comment pairs, e.g. [["/*", "*/"]]. Checked before `line`.
+#   nested      true if block comments nest (Rust, Haskell, ...).
+#   quotes      String delimiters; comment markers inside strings are ignored.
+#               A plain string "x" means: opens and closes with x, backslash
+#               escapes, single line. Otherwise an inline table:
+#               { open = "r#\"", close = "\"#", escape = false, multiline = true }
+#   doc         Block pairs that count as comments only when they open a line
+#               (Python docstrings).
+#   literals    Tokens taken verbatim as code, e.g. Rust's '"' char literal.
+#   regex       true to understand /regex/ literals (JavaScript family).
+#   extensions  Lowercase, no dot. May be compound, e.g. "blade.php".
+#   filenames   Exact lowercase file names, e.g. "makefile".
+#   shebangs    Interpreter names matched in a #! line, e.g. "python3".
+#
+# Detection order: exact file name → name prefix → compound extension →
+# extension → binary list → wrapper suffix (retry without it) → #! line.
+
+# ════════════════════════════════════ presets ════════════════════════════════════
+
+# `//` and `/* */` comments, "double" and 'single' quoted strings
+[preset.c]
+line = ["//"]
+block = [["/*", "*/"]]
+quotes = ["\"", "'"]
+
+# Like `c`, but block comments nest
+[preset.c-nested]
+line = ["//"]
+block = [["/*", "*/"]]
+nested = true
+quotes = ["\"", "'"]
+
+# `#` comments, "double" and 'single' quoted strings
+[preset.hash]
+line = ["#"]
+quotes = ["\"", "'"]
+
+# `#` comments, triple-quoted strings; a docstring opening a line is a comment
+[preset.python]
+line = ["#"]
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", multiline = true }, "\"", "'"]
+doc = [["\"\"\"", "\"\"\""], ["'''", "'''"]]
+
+# `--` and nested `{- -}` comments
+[preset.haskell]
+line = ["--"]
+block = [["{-", "-}"]]
+nested = true
+quotes = ["\""]
+
+# `;` comments
+[preset.lisp]
+line = [";"]
+quotes = ["\""]
+
+# `<!-- -->` comments
+[preset.xml]
+block = [["<!--", "-->"]]
+
+# Like `c`, plus `template` strings and /regex/ literals
+[preset.js]
+line = ["//"]
+block = [["/*", "*/"]]
+quotes = ["\"", "'", { open = "`", multiline = true }]
+regex = true
+
+# ═══════════════════════════════════ detection ═══════════════════════════════════
+
+[detection]
+# Stripped before detection: `Cargo.toml.orig` → TOML, `config.h.in` → C Header.
+wrapper_suffixes = ["in", "orig", "bak", "old", "tmpl", "tpl", "template", "example", "sample", "dist", "default", "local", "j2", "erb"]
+# Never source code. Skipped without being read and reported as binary/assets.
+binary_extensions = [
+    "png", "jpg", "jpeg", "gif", "webp", "ico", "icns", "bmp", "tif", "tiff", "psd", "avif",
+    "heic", "heif", "jxl", "svgz", "xcf", "ai", "sketch", "fig", "woff", "woff2", "ttf", "otf",
+    "eot", "ttc", "mp3", "mp4", "m4a", "m4v", "wav", "ogg", "oga", "flac", "aac", "opus",
+    "webm", "mov", "avi", "mkv", "wmv", "mid", "midi", "zip", "gz", "tgz", "bz2", "xz",
+    "zst", "lz4", "lzma", "7z", "rar", "tar", "jar", "war", "ear", "apk", "aab", "ipa",
+    "deb", "rpm", "dmg", "pkg", "msi", "crate", "whl", "egg", "nupkg", "gem", "br", "brotli",
+    "zz", "o", "a", "so", "dylib", "dll", "exe", "lib", "obj", "pdb", "ilk", "exp.lib",
+    "class", "pyc", "pyo", "pyd", "rlib", "rmeta", "wasm", "node", "bc", "spv", "elf", "out",
+    "beam", "bin", "dat", "data", "db", "sqlite3", "db3", "mdb", "realm", "lmdb", "parquet", "arrow",
+    "feather", "avro", "orc", "npy", "npz", "pkl.gz", "h5", "hdf5", "onnx", "pt", "pth", "safetensors",
+    "gguf", "tflite", "mlmodel", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
+    "odp", "key", "pages", "numbers", "epub", "der", "p12", "pfx", "jks", "keystore", "p8", "crt",
+    "cer", "gpg", "sig", "asc.sig", "blend", "fbx", "glb", "stl", "3ds", "dae", "usdz", "rbxl",
+    "rbxm", "uasset", "umap", "unitypackage", "mca", "nbt", "fst", "dfa", "blb", "raw", "pak",
+    "ds_store", "swp", "swo", "lock.bin", "snap.new",
+]
+
+# File-name prefixes (lowercase), checked after exact names and before extensions.
+[[detection.prefix]]
+prefix = "license"
+language = "License"
+
+[[detection.prefix]]
+prefix = "licence"
+language = "License"
+
+[[detection.prefix]]
+prefix = "copying"
+language = "License"
+
+[[detection.prefix]]
+prefix = "unlicense"
+language = "License"
+
+[[detection.prefix]]
+prefix = "copyright"
+language = "License"
+
+[[detection.prefix]]
+prefix = "dockerfile"
+language = "Dockerfile"
+
+[[detection.prefix]]
+prefix = "containerfile"
+language = "Dockerfile"
+
+[[detection.prefix]]
+prefix = "makefile"
+language = "Makefile"
+
+[[detection.prefix]]
+prefix = ".env."
+language = "Dotenv"
+
+[[detection.prefix]]
+prefix = "requirements"
+extension = "txt"
+language = "Pip Requirements"
+
+[[detection.prefix]]
+prefix = "requirements"
+extension = "in"
+language = "Pip Requirements"
+
+[[detection.prefix]]
+prefix = "constraints"
+extension = "txt"
+language = "Pip Requirements"
+
+[[detection.prefix]]
+prefix = "jenkinsfile"
+language = "Groovy"
+
+[[detection.prefix]]
+prefix = "vagrantfile"
+language = "Ruby"
+
+[[detection.prefix]]
+prefix = "tsconfig"
+extension = "json"
+language = "JSON"
+
+[[detection.prefix]]
+prefix = "readme"
+language = "Markdown"
+
+# ═══════════════════════════════════ languages ═══════════════════════════════════
+
+# ── Systems & compiled ────────────────────────────────────────────────────
+
+[[language]]
+name = "Ada"
+color = "#02f88c"
+extends = "lisp"
+line = ["--"]
+extensions = ["adb", "ads", "ada", "gpr"]
+
+[[language]]
+name = "Assembly"
+color = "#6e4c13"
+line = [";", "#", "//"]
+block = [["/*", "*/"]]
+extensions = ["asm", "s", "nasm", "a51", "inc"]
+
+[[language]]
+name = "C"
+color = "#555555"
+extends = "c"
+extensions = ["c", "ec", "pgc"]
+
+[[language]]
+name = "C Header"
+color = "#787878"
+extends = "c"
+extensions = ["h"]
+
+[[language]]
+name = "C++"
+color = "#f34b7d"
+extends = "c"
+extensions = ["cpp", "cxx", "cc", "c++", "hpp", "hh", "hxx", "h++", "inl", "ipp", "tpp", "ixx", "cppm", "ino"]
+
+[[language]]
+name = "C3"
+color = "#2f80ed"
+extends = "c-nested"
+extensions = ["c3", "c3i", "c3t"]
+
+[[language]]
+name = "Carbon"
+color = "#222222"
+extends = "c"
+extensions = ["carbon"]
+
+[[language]]
+name = "CUDA"
+color = "#3a4e3a"
+extends = "c"
+extensions = ["cu", "cuh"]
+
+[[language]]
+name = "D"
+color = "#ba595e"
+extends = "c"
+block = [["/+", "+/"], ["/*", "*/"]]
+quotes = ["\"", "'", { open = "`", escape = false, multiline = true }]
+extensions = ["d", "di"]
+
+[[language]]
+name = "Fortran"
+color = "#4d41b1"
+extends = "hash"
+line = ["!"]
+extensions = ["f", "for", "ftn", "f77", "f90", "f95", "f03", "f08", "fpp"]
+
+[[language]]
+name = "Go"
+color = "#00add8"
+extends = "c"
+quotes = ["\"", "'", { open = "`", escape = false, multiline = true }]
+extensions = ["go"]
+
+[[language]]
+name = "Hare"
+color = "#9b6329"
+line = ["//"]
+quotes = ["\"", "'", { open = "`", escape = false, multiline = true }]
+extensions = ["ha"]
+
+[[language]]
+name = "Jai"
+color = "#ab8de4"
+extends = "c-nested"
+extensions = ["jai"]
+
+[[language]]
+name = "Nim"
+color = "#ffc200"
+extends = "c-nested"
+line = ["#"]
+block = [["#[", "]#"]]
+quotes = [{ open = "\"\"\"", escape = false, multiline = true }, "\""]
+extensions = ["nim", "nims", "nimble"]
+
+[[language]]
+name = "Objective-C"
+color = "#438eff"
+extends = "c"
+extensions = ["m"]
+
+[[language]]
+name = "Objective-C++"
+color = "#6866fb"
+extends = "c"
+extensions = ["mm"]
+
+[[language]]
+name = "Odin"
+color = "#60affe"
+extends = "c-nested"
+quotes = ["\"", "'", { open = "`", escape = false, multiline = true }]
+extensions = ["odin"]
+
+[[language]]
+name = "Pascal"
+color = "#e3f171"
+extends = "c"
+block = [["{", "}"], ["(*", "*)"]]
+quotes = [{ open = "'", escape = false }]
+extensions = ["pas", "dpr", "lpr", "dfm", "lfm"]
+
+[[language]]
+name = "Rust"
+color = "#dea584"
+extends = "c-nested"
+quotes = [{ open = "r###\"", close = "\"###", escape = false, multiline = true }, { open = "r##\"", close = "\"##", escape = false, multiline = true }, { open = "r#\"", close = "\"#", escape = false, multiline = true }, { open = "\"", multiline = true }]
+literals = ["'\"'", "'\\''", "'\\\\'"]
+extensions = ["rs"]
+
+[[language]]
+name = "Swift"
+color = "#f05138"
+extends = "c-nested"
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["swift", "swiftinterface"]
+
+[[language]]
+name = "V"
+color = "#4f87c4"
+extends = "c-nested"
+quotes = ["\"", "'", { open = "`", multiline = true }]
+extensions = ["vv", "vsh"]
+
+[[language]]
+name = "Vala"
+color = "#a256ef"
+extends = "c"
+quotes = [{ open = "\"\"\"", multiline = true }, "\"", "'"]
+extensions = ["vala", "vapi"]
+
+[[language]]
+name = "Zig"
+color = "#ec915c"
+extends = "c"
+block = []
+extensions = ["zig", "zon"]
+
+# ── JVM / .NET ────────────────────────────────────────────────────────────
+
+[[language]]
+name = "Apex"
+color = "#1797c0"
+extends = "c"
+extensions = ["apex", "trigger"]
+
+[[language]]
+name = "C#"
+color = "#178600"
+extends = "c"
+quotes = [{ open = "\"\"\"", escape = false, multiline = true }, { open = "@\"", close = "\"", escape = false, multiline = true }, "\"", "'"]
+extensions = ["cs", "csx"]
+
+[[language]]
+name = "Clojure"
+color = "#db5855"
+extends = "lisp"
+extensions = ["clj", "cljs", "cljc", "edn", "bb"]
+shebangs = ["bb"]
+
+[[language]]
+name = "F#"
+color = "#b845fc"
+extends = "c-nested"
+block = [["(*", "*)"]]
+quotes = [{ open = "\"\"\"", escape = false, multiline = true }, "\""]
+extensions = ["fs", "fsi", "fsx", "fsscript"]
+
+[[language]]
+name = "Groovy"
+color = "#4298b8"
+extends = "c"
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", multiline = true }, "\"", "'"]
+extensions = ["groovy", "gradle", "gvy", "nf"]
+filenames = ["jenkinsfile"]
+
+[[language]]
+name = "Java"
+color = "#b07219"
+extends = "c"
+quotes = [{ open = "\"\"\"", multiline = true }, "\"", "'"]
+extensions = ["java", "jav"]
+
+[[language]]
+name = "Kotlin"
+color = "#a97bff"
+extends = "c-nested"
+quotes = [{ open = "\"\"\"", escape = false, multiline = true }, "\"", "'"]
+extensions = ["kt", "kts", "ktm"]
+
+[[language]]
+name = "Scala"
+color = "#c22d40"
+extends = "c-nested"
+quotes = [{ open = "\"\"\"", escape = false, multiline = true }, "\"", "'"]
+extensions = ["scala", "sc", "sbt", "mill"]
+
+[[language]]
+name = "Visual Basic"
+color = "#945db7"
+line = ["'", "REM ", "rem "]
+quotes = [{ open = "\"", escape = false }]
+extensions = ["vb", "vbs", "bas", "frm", "cls", "vba"]
+
+# ── Web ───────────────────────────────────────────────────────────────────
+
+[[language]]
+name = "Astro"
+color = "#ff5a03"
+extends = "js"
+block = [["<!--", "-->"], ["/*", "*/"]]
+extensions = ["astro"]
+
+[[language]]
+name = "CoffeeScript"
+color = "#244776"
+extends = "hash"
+block = [["###", "###"]]
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", multiline = true }, "\"", "'"]
+extensions = ["coffee", "cson", "litcoffee"]
+shebangs = ["coffee"]
+
+[[language]]
+name = "CSS"
+color = "#663399"
+extends = "c"
+line = []
+extensions = ["css", "pcss", "postcss"]
+
+[[language]]
+name = "Dart"
+color = "#00b4ab"
+extends = "c"
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", multiline = true }, "\"", "'"]
+extensions = ["dart"]
+
+[[language]]
+name = "Elm"
+color = "#60b5cc"
+extends = "haskell"
+extensions = ["elm"]
+
+[[language]]
+name = "Haxe"
+color = "#df7900"
+extends = "c"
+extensions = ["hx", "hxsl"]
+
+[[language]]
+name = "HTML"
+color = "#e34c26"
+extends = "xml"
+extensions = ["html", "htm", "xhtml", "shtml", "inc.html"]
+
+[[language]]
+name = "JavaScript"
+color = "#f1e05a"
+extends = "js"
+extensions = ["js", "mjs", "cjs", "jsx", "es6", "jsm"]
+filenames = ["jakefile"]
+shebangs = ["node", "deno", "bun", "nodejs"]
+
+[[language]]
+name = "Less"
+color = "#1d365d"
+extends = "c"
+extensions = ["less"]
+
+[[language]]
+name = "PHP"
+color = "#4f5d95"
+extends = "c"
+line = ["//", "#"]
+extensions = ["php", "phtml", "php3", "php4", "php5", "phps", "phpt"]
+shebangs = ["php"]
+
+[[language]]
+name = "Hack"
+color = "#878787"
+extends = "c"
+line = ["//", "#"]
+extensions = ["hack", "hhi"]
+shebangs = ["hhvm"]
+
+[[language]]
+name = "PureScript"
+color = "#1d222d"
+extends = "haskell"
+extensions = ["purs"]
+
+[[language]]
+name = "ReScript"
+color = "#ed5051"
+extends = "c-nested"
+quotes = ["\"", "'", { open = "`", multiline = true }]
+extensions = ["res", "resi"]
+
+[[language]]
+name = "ReasonML"
+color = "#ff5847"
+extends = "c-nested"
+extensions = ["re", "rei"]
+
+[[language]]
+name = "Sass"
+color = "#a53b70"
+extends = "c"
+quotes = []
+extensions = ["sass"]
+
+[[language]]
+name = "SCSS"
+color = "#c6538c"
+extends = "c"
+extensions = ["scss"]
+
+[[language]]
+name = "Stylus"
+color = "#ff6347"
+extends = "c"
+extensions = ["styl", "stylus"]
+
+[[language]]
+name = "Svelte"
+color = "#ff3e00"
+extends = "js"
+block = [["<!--", "-->"], ["/*", "*/"]]
+extensions = ["svelte"]
+
+[[language]]
+name = "TypeScript"
+color = "#3178c6"
+extends = "js"
+extensions = ["ts", "tsx", "mts", "cts"]
+shebangs = ["ts-node", "tsx"]
+
+[[language]]
+name = "Vue"
+color = "#41b883"
+extends = "js"
+block = [["<!--", "-->"], ["/*", "*/"]]
+extensions = ["vue"]
+
+[[language]]
+name = "WebAssembly Text"
+color = "#654ff0"
+extends = "haskell"
+line = [";;"]
+block = [["(;", ";)"]]
+extensions = ["wat", "wast"]
+
+# ── Templates ─────────────────────────────────────────────────────────────
+
+[[language]]
+name = "Blade"
+color = "#f7523f"
+block = [["{{--", "--}}"], ["<!--", "-->"]]
+extensions = ["blade.php"]
+
+[[language]]
+name = "EEx / HEEx"
+color = "#6e4a7e"
+block = [["<%!--", "--%>"], ["<%#", "%>"], ["<!--", "-->"]]
+extensions = ["eex", "heex", "leex", "sface"]
+
+[[language]]
+name = "ERB"
+color = "#701516"
+block = [["<%#", "%>"], ["<!--", "-->"]]
+extensions = ["erb", "rhtml"]
+
+[[language]]
+name = "Handlebars"
+color = "#f7931e"
+block = [["{{!--", "--}}"], ["{{!", "}}"], ["<!--", "-->"]]
+extensions = ["hbs", "handlebars", "mustache"]
+
+[[language]]
+name = "Haml"
+color = "#ece2a9"
+line = ["-#", "/"]
+extensions = ["haml"]
+
+[[language]]
+name = "Jinja"
+color = "#a52d25"
+block = [["{#", "#}"], ["<!--", "-->"]]
+extensions = ["j2", "jinja", "jinja2", "njk", "nunjucks"]
+
+[[language]]
+name = "Liquid"
+color = "#67b8de"
+block = [["{% comment %}", "{% endcomment %}"], ["{%- comment -%}", "{%- endcomment -%}"], ["<!--", "-->"]]
+extensions = ["liquid"]
+
+[[language]]
+name = "Pug"
+color = "#a86a51"
+line = ["//"]
+extensions = ["pug", "jade"]
+
+[[language]]
+name = "Razor"
+color = "#512bd4"
+block = [["@*", "*@"], ["<!--", "-->"]]
+extensions = ["cshtml", "razor"]
+
+[[language]]
+name = "Slim"
+color = "#2b2b2b"
+line = ["/"]
+extensions = ["slim"]
+
+[[language]]
+name = "Templ"
+color = "#00add8"
+extends = "c"
+extensions = ["templ"]
+
+[[language]]
+name = "Twig"
+color = "#c1d026"
+block = [["{#", "#}"], ["<!--", "-->"]]
+extensions = ["twig"]
+
+# ── Scripting ─────────────────────────────────────────────────────────────
+
+[[language]]
+name = "AutoHotkey"
+color = "#6594b9"
+extends = "lisp"
+block = [["/*", "*/"]]
+extensions = ["ahk", "ahk2"]
+
+[[language]]
+name = "AWK"
+color = "#c30e9b"
+extends = "hash"
+extensions = ["awk", "gawk", "mawk", "nawk"]
+shebangs = ["awk", "gawk", "mawk"]
+
+[[language]]
+name = "Batch"
+color = "#c1f12e"
+line = ["::", "REM ", "rem ", "@REM ", "@rem ", "Rem "]
+extensions = ["bat", "cmd"]
+
+[[language]]
+name = "Crystal"
+color = "#000100"
+extends = "hash"
+extensions = ["cr"]
+shebangs = ["crystal"]
+
+[[language]]
+name = "Elixir"
+color = "#6e4a7e"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, "\"", "'"]
+extensions = ["ex", "exs"]
+filenames = ["mix.lock"]
+shebangs = ["elixir"]
+
+[[language]]
+name = "Erlang"
+color = "#b83998"
+extends = "hash"
+line = ["%"]
+extensions = ["erl", "hrl", "escript", "app.src"]
+filenames = ["rebar.config", "rebar.lock"]
+shebangs = ["escript"]
+
+[[language]]
+name = "Fennel"
+color = "#fff3d7"
+extends = "lisp"
+extensions = ["fnl"]
+
+[[language]]
+name = "Fish"
+color = "#4aae47"
+extends = "hash"
+extensions = ["fish"]
+shebangs = ["fish"]
+
+[[language]]
+name = "GDScript"
+color = "#355570"
+extends = "python"
+extensions = ["gd"]
+
+[[language]]
+name = "Janet"
+color = "#0b0155"
+extends = "hash"
+quotes = ["\"", { open = "`", escape = false, multiline = true }]
+extensions = ["janet", "jdn"]
+shebangs = ["janet"]
+
+[[language]]
+name = "Julia"
+color = "#a270ba"
+extends = "c-nested"
+line = ["#"]
+block = [["#=", "=#"]]
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["jl"]
+shebangs = ["julia"]
+
+[[language]]
+name = "Lua"
+color = "#000080"
+line = ["--"]
+block = [["--[[", "]]"], ["--[==[", "]==]"], ["--[=[", "]=]"]]
+quotes = [{ open = "[[", close = "]]", escape = false, multiline = true }, "\"", "'"]
+extensions = ["lua", "luau", "rockspec", "tl", "moon"]
+shebangs = ["lua", "luajit"]
+
+[[language]]
+name = "Mojo"
+color = "#ff4800"
+extends = "python"
+extensions = ["mojo", "🔥"]
+
+[[language]]
+name = "Nushell"
+color = "#4e9a06"
+extends = "hash"
+extensions = ["nu"]
+shebangs = ["nu"]
+
+[[language]]
+name = "Perl"
+color = "#0298c3"
+extends = "hash"
+block = [["=pod", "=cut"], ["=head1", "=cut"], ["=begin", "=cut"]]
+extensions = ["pl", "pm", "t", "pod", "psgi"]
+shebangs = ["perl"]
+
+[[language]]
+name = "PowerShell"
+color = "#012456"
+extends = "hash"
+block = [["<#", "#>"]]
+extensions = ["ps1", "psm1", "psd1"]
+shebangs = ["pwsh", "powershell"]
+
+[[language]]
+name = "Python"
+color = "#3572a5"
+extends = "python"
+extensions = ["py", "pyi", "pyw", "pyx", "pxd", "pxi", "gyp", "rpy", "vy"]
+filenames = ["sconstruct", "sconscript"]
+shebangs = ["python", "python2", "python3", "pypy", "pypy3", "uv"]
+
+[[language]]
+name = "R"
+color = "#198ce7"
+extends = "hash"
+extensions = ["r"]
+filenames = [".rprofile"]
+shebangs = ["rscript"]
+
+[[language]]
+name = "Raku"
+color = "#0000fb"
+extends = "hash"
+extensions = ["raku", "rakumod", "rakutest", "p6", "pm6"]
+shebangs = ["raku", "perl6"]
+
+[[language]]
+name = "Ruby"
+color = "#701516"
+extends = "hash"
+block = [["=begin", "=end"]]
+extensions = ["rb", "rake", "gemspec", "ru", "rbw", "jbuilder", "podspec"]
+filenames = ["gemfile", "rakefile", "podfile", "vagrantfile", "brewfile", "guardfile", "fastfile", "appfile", "dangerfile", "berksfile", "capfile", ".pryrc", ".irbrc"]
+shebangs = ["ruby"]
+
+[[language]]
+name = "Shell"
+color = "#89e051"
+extends = "hash"
+extensions = ["sh", "bash", "zsh", "ksh", "ash", "dash", "bats", "command", "ebuild", "eclass"]
+filenames = [".bashrc", ".zshrc", ".profile", ".bash_profile", ".bash_aliases", ".bash_logout", ".zprofile", ".zshenv", ".zlogin", ".zlogout", ".envrc", ".xinitrc", "pkgbuild", "apkbuild"]
+shebangs = ["sh", "bash", "zsh", "ksh", "dash", "ash", "bats"]
+
+[[language]]
+name = "Tcl"
+color = "#e4cc98"
+extends = "hash"
+extensions = ["tcl", "tk", "itcl", "exp"]
+shebangs = ["tclsh", "wish", "expect"]
+
+[[language]]
+name = "Vim Script"
+color = "#199f4b"
+line = ["\""]
+extensions = ["vim", "vimrc"]
+filenames = [".vimrc", "_vimrc", ".gvimrc", ".exrc"]
+
+# ── Functional & proof ────────────────────────────────────────────────────
+
+[[language]]
+name = "Agda"
+color = "#315665"
+extends = "haskell"
+extensions = ["agda"]
+
+[[language]]
+name = "Cabal"
+color = "#483657"
+line = ["--"]
+extensions = ["cabal"]
+filenames = ["cabal.project"]
+
+[[language]]
+name = "Dhall"
+color = "#dfafff"
+extends = "haskell"
+extensions = ["dhall"]
+
+[[language]]
+name = "Gleam"
+color = "#ffaff3"
+extends = "lisp"
+line = ["//"]
+extensions = ["gleam"]
+
+[[language]]
+name = "Haskell"
+color = "#5e5086"
+extends = "haskell"
+extensions = ["hs", "lhs", "hs-boot", "hsc"]
+shebangs = ["runhaskell", "runghc"]
+
+[[language]]
+name = "Idris"
+color = "#b30000"
+extends = "haskell"
+extensions = ["idr", "lidr"]
+
+[[language]]
+name = "Isabelle"
+color = "#fefe00"
+extends = "haskell"
+block = [["(*", "*)"]]
+line = []
+extensions = ["thy"]
+
+[[language]]
+name = "Koka"
+color = "#215191"
+extends = "c-nested"
+extensions = ["kk"]
+
+[[language]]
+name = "Lean"
+color = "#3d3d3d"
+extends = "haskell"
+block = [["/-", "-/"]]
+extensions = ["lean"]
+
+[[language]]
+name = "Lisp"
+color = "#3fb68b"
+extends = "haskell"
+line = [";"]
+block = [["#|", "|#"]]
+extensions = ["lisp", "lsp", "cl", "el", "asd", "scm", "ss", "sld", "sls", "rkt", "rktl", "hy"]
+filenames = [".emacs", "_emacs"]
+shebangs = ["sbcl", "racket", "guile", "chez", "hy"]
+
+[[language]]
+name = "OCaml"
+color = "#ef7a08"
+extends = "haskell"
+block = [["(*", "*)"]]
+line = []
+extensions = ["ml", "mli", "mll", "mly", "eliom"]
+filenames = ["dune", "dune-project", "dune-workspace"]
+shebangs = ["ocaml"]
+
+[[language]]
+name = "Roc"
+color = "#7c38f5"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["roc"]
+
+[[language]]
+name = "Unison"
+color = "#6e6e6e"
+extends = "haskell"
+extensions = ["u"]
+
+[[language]]
+name = "Wolfram"
+color = "#dd1100"
+extends = "haskell"
+block = [["(*", "*)"]]
+line = []
+extensions = ["wl", "wls", "nb"]
+
+# ── Shaders & hardware ────────────────────────────────────────────────────
+
+[[language]]
+name = "GDShader"
+color = "#478cbf"
+extends = "c"
+extensions = ["gdshader", "gdshaderinc"]
+
+[[language]]
+name = "GLSL"
+color = "#5686a5"
+extends = "c"
+extensions = ["glsl", "vert", "frag", "geom", "comp", "tesc", "tese", "mesh", "task", "rgen", "rchit", "rmiss", "rahit", "rint", "rcall"]
+
+[[language]]
+name = "HLSL"
+color = "#aace60"
+extends = "c"
+extensions = ["hlsl", "hlsli", "fx", "fxh", "cginc", "compute", "shader", "usf", "ush"]
+
+[[language]]
+name = "Metal"
+color = "#8f14e9"
+extends = "c"
+extensions = ["metal"]
+
+[[language]]
+name = "SystemVerilog"
+color = "#dae1c2"
+extends = "c"
+extensions = ["sv", "svh"]
+
+[[language]]
+name = "Verilog"
+color = "#b2b7f8"
+extends = "c"
+extensions = ["v", "vh", "veo"]
+
+[[language]]
+name = "VHDL"
+color = "#adb2cb"
+extends = "c"
+line = ["--"]
+quotes = ["\""]
+extensions = ["vhd", "vhdl", "vho", "vht"]
+
+[[language]]
+name = "WGSL"
+color = "#1fa591"
+extends = "c-nested"
+extensions = ["wgsl"]
+
+[[language]]
+name = "Device Tree"
+color = "#b4b4b4"
+extends = "c"
+extensions = ["dts", "dtsi", "dtso", "overlay"]
+
+[[language]]
+name = "Linker Script"
+color = "#b4b4b4"
+extends = "c"
+line = []
+extensions = ["ld", "lds"]
+
+[[language]]
+name = "LLVM IR"
+color = "#185691"
+extends = "lisp"
+extensions = ["ll"]
+
+[[language]]
+name = "MLIR"
+color = "#5ec8db"
+extends = "lisp"
+line = ["//"]
+extensions = ["mlir"]
+
+# ── Smart contracts ───────────────────────────────────────────────────────
+
+[[language]]
+name = "Cairo"
+color = "#ff4a48"
+extends = "c"
+block = []
+extensions = ["cairo"]
+
+[[language]]
+name = "Clarity"
+color = "#5546ff"
+extends = "lisp"
+line = [";;"]
+extensions = ["clar"]
+
+[[language]]
+name = "Move"
+color = "#4a137b"
+extends = "c"
+extensions = ["move"]
+
+[[language]]
+name = "Solidity"
+color = "#aa6746"
+extends = "c"
+extensions = ["sol"]
+
+# ── Build, infra & config ─────────────────────────────────────────────────
+
+[[language]]
+name = "Bicep"
+color = "#519aba"
+extends = "c"
+quotes = [{ open = "'''", escape = false, multiline = true }, "'"]
+extensions = ["bicep", "bicepparam"]
+
+[[language]]
+name = "Caddyfile"
+color = "#1f88c0"
+extends = "hash"
+quotes = ["\"", { open = "`", escape = false, multiline = true }]
+extensions = ["caddyfile"]
+filenames = ["caddyfile"]
+
+[[language]]
+name = "CMake"
+color = "#da3434"
+extends = "hash"
+block = [["#[[", "]]"]]
+quotes = ["\""]
+extensions = ["cmake"]
+filenames = ["cmakelists.txt"]
+
+[[language]]
+name = "CUE"
+color = "#5d78dd"
+line = ["//"]
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["cue"]
+
+[[language]]
+name = "Dockerfile"
+color = "#384d54"
+extends = "hash"
+extensions = ["dockerfile", "containerfile"]
+filenames = ["dockerfile", "containerfile", "earthfile"]
+
+[[language]]
+name = "Dotenv"
+color = "#e5d508"
+extends = "hash"
+extensions = ["env"]
+filenames = [".env"]
+
+[[language]]
+name = "Git Config"
+color = "#f05032"
+line = ["#", ";"]
+extensions = ["gitconfig"]
+filenames = [".gitattributes", ".gitmodules", ".gitconfig", ".mailmap", "codeowners"]
+
+[[language]]
+name = "Go Module"
+color = "#00add8"
+extends = "lisp"
+line = ["//"]
+filenames = ["go.mod", "go.sum", "go.work", "go.work.sum"]
+
+[[language]]
+name = "HCL"
+color = "#844fba"
+extends = "c"
+line = ["#", "//"]
+quotes = ["\""]
+extensions = ["tf", "tfvars", "hcl", "nomad", "tftest.hcl", "pkr.hcl"]
+filenames = [".terraform.lock.hcl"]
+
+[[language]]
+name = "Ignore"
+color = "#6e6e6e"
+line = ["#"]
+extensions = ["gitignore", "dockerignore"]
+filenames = [".gitignore", ".dockerignore", ".npmignore", ".prettierignore", ".eslintignore", ".stylelintignore", ".ignore", ".rgignore", ".fdignore", ".hgignore", ".vscodeignore", ".gcloudignore", ".helmignore", ".slugignore", ".bzrignore", ".cfignore", ".vercelignore"]
+
+[[language]]
+name = "INI"
+color = "#d1dbe0"
+line = [";", "#"]
+extensions = ["ini", "cfg", "conf", "properties", "prefs", "service", "socket", "timer", "mount", "desktop", "url", "editorconfig", "npmrc", "pc"]
+filenames = [".editorconfig", ".npmrc", ".yarnrc", ".pypirc", ".flake8", ".pylintrc", ".coveragerc", "setup.cfg", "tox.ini", "pytest.ini", ".htaccess", "gradle.properties"]
+
+[[language]]
+name = "Jsonnet"
+color = "#0064bd"
+extends = "c"
+line = ["//", "#"]
+quotes = [{ open = "|||", escape = false, multiline = true }, "\"", "'"]
+extensions = ["jsonnet", "libsonnet"]
+
+[[language]]
+name = "Just"
+color = "#384d54"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", multiline = true }, "\"", "'"]
+extensions = ["just"]
+filenames = ["justfile", ".justfile"]
+
+[[language]]
+name = "KDL"
+color = "#ffb700"
+extends = "c-nested"
+quotes = ["\""]
+extensions = ["kdl"]
+
+[[language]]
+name = "M4 / Autoconf"
+color = "#b4b4b4"
+line = ["dnl", "#"]
+extensions = ["m4", "ac", "am"]
+filenames = ["configure.ac", "configure.in"]
+
+[[language]]
+name = "Makefile"
+color = "#427819"
+line = ["#"]
+extensions = ["mk", "mak", "make"]
+filenames = ["makefile", "gnumakefile", "bsdmakefile", "kbuild"]
+
+[[language]]
+name = "Meson"
+color = "#007800"
+extends = "hash"
+quotes = [{ open = "'''", multiline = true }, "'"]
+filenames = ["meson.build", "meson_options.txt", "meson.options"]
+
+[[language]]
+name = "Nginx"
+color = "#009639"
+extends = "hash"
+extensions = ["nginx", "nginxconf"]
+filenames = ["nginx.conf"]
+
+[[language]]
+name = "Ninja"
+color = "#b4b4b4"
+line = ["#"]
+extensions = ["ninja"]
+
+[[language]]
+name = "Nix"
+color = "#7e7eff"
+extends = "c"
+line = ["#"]
+quotes = [{ open = "''", escape = false, multiline = true }, "\""]
+extensions = ["nix"]
+
+[[language]]
+name = "Pip Requirements"
+color = "#3572a5"
+line = ["#"]
+filenames = ["constraints.txt", "pipfile"]
+
+[[language]]
+name = "Pkl"
+color = "#6abaa7"
+extends = "c-nested"
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["pkl"]
+filenames = ["pklproject"]
+
+[[language]]
+name = "Puppet"
+color = "#302b6d"
+extends = "c"
+line = ["#"]
+extensions = ["pp"]
+filenames = ["puppetfile"]
+
+[[language]]
+name = "Starlark"
+color = "#76d275"
+extends = "python"
+extensions = ["bzl", "star", "bazel", "sky"]
+filenames = ["build", "build.bazel", "workspace", "workspace.bazel", "module.bazel", "tiltfile", ".bazelrc"]
+
+[[language]]
+name = "TOML"
+color = "#9c4221"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, { open = "'''", escape = false, multiline = true }, "\"", { open = "'", escape = false }]
+extensions = ["toml"]
+filenames = ["cargo.lock", "poetry.lock", "uv.lock", "pdm.lock", "pixi.lock", "gopkg.lock"]
+
+# ── Data & schema ─────────────────────────────────────────────────────────
+
+[[language]]
+name = "Avro IDL"
+color = "#b4b4b4"
+extends = "c"
+extensions = ["avdl"]
+
+[[language]]
+name = "Cap'n Proto"
+color = "#c42c2c"
+extends = "hash"
+quotes = ["\""]
+extensions = ["capnp"]
+
+[[language]]
+name = "FlatBuffers"
+color = "#b4b4b4"
+extends = "c"
+extensions = ["fbs"]
+
+[[language]]
+name = "GraphQL"
+color = "#e10098"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["graphql", "gql", "graphqls"]
+
+[[language]]
+name = "JSON"
+color = "#292929"
+extensions = ["json", "jsonc", "json5", "geojson", "topojson", "webmanifest", "har", "avsc", "jsonl", "ndjson", "code-workspace", "sublime-settings", "gltf"]
+filenames = ["package.resolved", ".babelrc", ".eslintrc", ".prettierrc", ".swcrc", ".jshintrc", ".stylelintrc", ".watchmanconfig", "composer.lock", "flake.lock", "deno.lock", "bun.lock"]
+
+[[language]]
+name = "Jupyter Notebook"
+color = "#da5b0b"
+extensions = ["ipynb"]
+
+[[language]]
+name = "Prisma"
+color = "#0c344b"
+extends = "lisp"
+line = ["//"]
+extensions = ["prisma"]
+
+[[language]]
+name = "Protobuf"
+color = "#b4b4b4"
+extends = "c"
+extensions = ["proto"]
+
+[[language]]
+name = "Smithy"
+color = "#c45400"
+line = ["//"]
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["smithy"]
+
+[[language]]
+name = "SQL"
+color = "#e38c00"
+extends = "c"
+line = ["--"]
+extensions = ["sql", "psql", "pgsql", "plsql", "mysql", "sqlite", "ddl", "dml", "hql", "cql", "prc", "tab", "udf", "viw"]
+
+[[language]]
+name = "PRQL"
+color = "#b4b4b4"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, "\"", "'"]
+extensions = ["prql"]
+
+[[language]]
+name = "Thrift"
+color = "#d12210"
+extends = "c"
+line = ["//", "#"]
+extensions = ["thrift"]
+
+[[language]]
+name = "RON"
+color = "#dea584"
+extends = "c-nested"
+quotes = ["\""]
+extensions = ["ron"]
+
+[[language]]
+name = "XML"
+color = "#0060ac"
+extends = "xml"
+extensions = ["xml", "xsd", "xsl", "xslt", "svg", "plist", "csproj", "fsproj", "vbproj", "vcxproj", "sln.xml", "props", "targets", "nuspec", "resx", "xaml", "axaml", "xib", "storyboard", "entitlements", "wxs", "wxi", "xlf", "xliff", "kml", "gpx", "rss", "atom", "fxml", "xul", "rbxlx", "rbxmx", "tmlanguage", "tmtheme", "jelly", "pom", "iml", "manifest", "glade", "ui", "qrc", "ts.xml"]
+filenames = ["pom.xml", "web.config", "app.config", "packages.config", "nuget.config"]
+
+[[language]]
+name = "YAML"
+color = "#cb171e"
+extends = "hash"
+extensions = ["yaml", "yml", "cff", "sublime-syntax", "yaml-tmlanguage"]
+filenames = [".clang-format", ".clang-tidy", ".clangd", ".yamllint", "yarn.lock", "pnpm-lock.yaml", ".gemrc", "pubspec.lock", "procfile"]
+
+# ── Docs & markup ─────────────────────────────────────────────────────────
+
+[[language]]
+name = "AsciiDoc"
+color = "#73a0c5"
+line = ["//"]
+block = [["////", "////"]]
+extensions = ["adoc", "asciidoc", "asc"]
+
+[[language]]
+name = "BibTeX"
+color = "#778899"
+line = ["%"]
+extensions = ["bib", "bibtex"]
+
+[[language]]
+name = "D2"
+color = "#b4b4b4"
+line = ["#"]
+block = [["\"\"\"", "\"\"\""]]
+extensions = ["d2"]
+
+[[language]]
+name = "Graphviz DOT"
+color = "#284375"
+extends = "c"
+line = ["//", "#"]
+quotes = ["\""]
+extensions = ["dot", "gv"]
+
+[[language]]
+name = "Markdown"
+color = "#083fa1"
+extends = "xml"
+extensions = ["md", "markdown", "mdx", "mdown", "mkd", "mkdn", "mdwn", "ronn", "workbook", "qmd", "rmd"]
+
+[[language]]
+name = "Mermaid"
+color = "#ff3670"
+line = ["%%"]
+extensions = ["mmd", "mermaid"]
+
+[[language]]
+name = "Org"
+color = "#77aa99"
+line = ["# "]
+block = [["#+begin_comment", "#+end_comment"], ["#+BEGIN_COMMENT", "#+END_COMMENT"]]
+extensions = ["org"]
+
+[[language]]
+name = "PlantUML"
+color = "#fbbd16"
+line = ["'"]
+block = [["/'", "'/"]]
+extensions = ["puml", "plantuml", "pu", "iuml"]
+
+[[language]]
+name = "reStructuredText"
+color = "#141414"
+extensions = ["rst", "rest"]
+
+[[language]]
+name = "TeX"
+color = "#3d6117"
+line = ["%"]
+extensions = ["tex", "sty", "ltx", "dtx", "ins", "bbx", "cbx", "lbx", "latex"]
+
+[[language]]
+name = "Typst"
+color = "#239dad"
+extends = "c-nested"
+quotes = ["\""]
+extensions = ["typ"]
+
+# ── Testing & tooling ─────────────────────────────────────────────────────
+
+[[language]]
+name = "Gherkin"
+color = "#5b2063"
+extends = "hash"
+quotes = [{ open = "\"\"\"", multiline = true }, "\""]
+extensions = ["feature"]
+
+[[language]]
+name = "HTTP"
+color = "#005bb7"
+line = ["#", "//"]
+extensions = ["http", "rest.http"]
+
+[[language]]
+name = "Hurl"
+color = "#ff0088"
+extends = "hash"
+quotes = ["\"", { open = "```", escape = false, multiline = true }]
+extensions = ["hurl"]
+
+[[language]]
+name = "Robot Framework"
+color = "#00c0b5"
+line = ["#"]
+extensions = ["robot", "resource"]
+
+[[language]]
+name = "Snakemake"
+color = "#419181"
+extends = "python"
+extensions = ["smk"]
+filenames = ["snakefile"]
+
+# ── Prose ─────────────────────────────────────────────────────────────────
+
+[[language]]
+name = "Plain Text"
+color = "#b4b4b4"
+extensions = ["txt", "text"]
+filenames = ["readme", "changelog", "changes", "authors", "contributors", "notice", "todo", "news", "history", "thanks", "patents"]
+
+[[language]]
+name = "License"
+color = "#969696"
+extensions = ["license"]
+filenames = ["license", "licence", "copying", "copyright", "unlicense"]
