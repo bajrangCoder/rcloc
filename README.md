@@ -22,7 +22,7 @@ A fast line counter for source code, written in Rust. It counts code, comment an
 ## Install
 
 ```bash
-cargo install --git https://github.com/bajrangCoder/rcloc
+cargo install --locked --git https://github.com/bajrangCoder/rcloc
 ```
 
 ## Usage
