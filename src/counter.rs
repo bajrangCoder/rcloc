@@ -100,19 +100,20 @@ pub fn count(src: &[u8], lang: &Language, special: &[bool; 256]) -> Stats {
     for_each_line(src, |line| {
         s.lines += 1;
         let t = trim(line);
+        let mut continued = false;
         if t.is_empty() {
             s.blanks += 1;
-            return;
-        }
-        let (code, comment) = scan_line(t, lang, special, &mut state);
-        if code {
-            s.code += 1;
-        } else if comment {
-            s.comments += 1;
         } else {
-            s.code += 1;
+            let scan = scan_line(t, lang, special, &mut state);
+            if scan.comment && !scan.code {
+                s.comments += 1;
+            } else {
+                s.code += 1;
+            }
+            continued = scan.continued;
         }
         if let State::Str { idx } = state
+            && !continued
             && !lang.quotes[idx as usize].multiline
         {
             state = State::Normal;
@@ -121,16 +122,27 @@ pub fn count(src: &[u8], lang: &Language, special: &[bool; 256]) -> Stats {
     s
 }
 
-/// Scan one trimmed, non-empty line. Returns (has_code, has_comment).
+struct Scan {
+    code: bool,
+    comment: bool,
+    /// The line ends inside a string with an escaped newline (`"abc\`).
+    continued: bool,
+}
+
+/// Scan one trimmed, non-empty line.
 #[inline]
-fn scan_line(t: &[u8], lang: &Language, special: &[bool; 256], state: &mut State) -> (bool, bool) {
+fn scan_line(t: &[u8], lang: &Language, special: &[bool; 256], state: &mut State) -> Scan {
     let mut code = false;
     let mut comment = false;
     let mut i = 0;
 
     // Fast path: plain code line with no token-starting bytes at all.
     if *state == State::Normal && !t.iter().any(|&b| special[b as usize]) {
-        return (true, false);
+        return Scan {
+            code: true,
+            comment: false,
+            continued: false,
+        };
     }
 
     if *state == State::Normal {
@@ -264,7 +276,12 @@ fn scan_line(t: &[u8], lang: &Language, special: &[bool; 256], state: &mut State
             }
         }
     }
-    (code, comment)
+    Scan {
+        code,
+        comment,
+        // Only an escape on the last byte moves past the end of the line.
+        continued: i > t.len(),
+    }
 }
 
 /// Whether a `/` after `before` starts a regex (rather than a division),
@@ -359,6 +376,15 @@ mod tests {
     fn c_string_with_comment_markers() {
         let src = "char *u = \"http://x\"; /* c */\nchar q = '\"'; // c\n";
         assert_eq!(run("C", src), (2, 2, 0, 0));
+    }
+
+    #[test]
+    fn string_continued_with_backslash() {
+        let src = "char *s = \"a\\\n// in string\\\r\n/* still\";\n// real\n";
+        assert_eq!(run("C", src), (4, 3, 1, 0));
+        // An escaped backslash, or a blank line, ends an unclosed string.
+        assert_eq!(run("C", "x = \"a\\\\\n// real\n"), (2, 1, 1, 0));
+        assert_eq!(run("C", "x = \"a\\\n\n// real\n"), (3, 1, 1, 1));
     }
 
     #[test]
