@@ -3,7 +3,13 @@ mod languages;
 mod output;
 mod walk;
 
-use std::{io::IsTerminal, path::PathBuf, process::ExitCode, time::Instant};
+use std::{
+    collections::HashMap,
+    io::{self, IsTerminal, Write},
+    path::PathBuf,
+    process::ExitCode,
+    time::Instant,
+};
 
 use clap::{ColorChoice, Parser};
 
@@ -78,10 +84,22 @@ struct Cli {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    match run(&Cli::parse()) {
+        Ok(code) => code,
+        // The reader went away (`rcloc | head`): nothing left to do.
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rcloc: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(cli: &Cli) -> io::Result<ExitCode> {
     let reg = registry();
 
     if cli.languages {
+        let mut out = io::stdout().lock();
         for l in LANGUAGES {
             let exts: Vec<_> = l
                 .extensions
@@ -89,15 +107,15 @@ fn main() -> ExitCode {
                 .map(|e| format!(".{e}"))
                 .chain(l.filenames.iter().map(|f| f.to_string()))
                 .collect();
-            println!("{:<12} {}", l.name, exts.join(" "));
+            writeln!(out, "{:<12} {}", l.name, exts.join(" "))?;
         }
-        return ExitCode::SUCCESS;
+        return Ok(ExitCode::SUCCESS);
     }
 
     for p in &cli.paths {
         if !p.exists() {
             eprintln!("rcloc: '{}' does not exist", p.display());
-            return ExitCode::from(2);
+            return Ok(ExitCode::from(2));
         }
     }
 
@@ -107,7 +125,7 @@ fn main() -> ExitCode {
             Some(id) => only.push(id),
             None => {
                 eprintln!("rcloc: unknown language '{t}' (see --languages)");
-                return ExitCode::from(2);
+                return Ok(ExitCode::from(2));
             }
         }
     }
@@ -128,7 +146,7 @@ fn main() -> ExitCode {
     let report = walk::run(&opts);
     let elapsed = start.elapsed();
 
-    let stdout_tty = std::io::stdout().is_terminal();
+    let stdout_tty = io::stdout().is_terminal();
     let color = cli.output == Format::Table
         && stdout_tty
         && !cli.no_color
@@ -139,28 +157,30 @@ fn main() -> ExitCode {
         .unwrap_or(if stdout_tty { 120 } else { 100 });
 
     if cli.skipped {
-        let section = |title: &str, why: &str, kinds: &std::collections::HashMap<String, u64>| {
+        let mut out = io::stdout().lock();
+        let mut section = |title: &str, why: &str, kinds: &HashMap<String, u64>| {
             let total: u64 = kinds.values().sum();
-            println!("\n{title}: {} files\n  {why}", output::group(total));
+            writeln!(out, "\n{title}: {} files\n  {why}", output::group(total))?;
             for (k, n) in output::sorted_kinds(kinds) {
-                println!("{:>10}  {k}", output::group(n));
+                writeln!(out, "{:>10}  {k}", output::group(n))?;
             }
+            io::Result::Ok(())
         };
         section(
             "Binary / asset files",
             "Images, fonts, media, archives, compiled objects: not source code, skipped on purpose.",
             &report.binary_kinds,
-        );
+        )?;
         section(
             "Unrecognised files",
             "No language rule matches these. Text formats here may deserve one; please open an issue.",
             &report.unknown_kinds,
-        );
+        )?;
         for e in &report.errors {
             eprintln!("unreadable: {e}");
         }
-        println!();
-        return ExitCode::SUCCESS;
+        writeln!(out)?;
+        return Ok(ExitCode::SUCCESS);
     }
 
     let view = View {
@@ -172,11 +192,6 @@ fn main() -> ExitCode {
         elapsed,
         width,
     };
-    if let Err(e) = output::render(&view, cli.output)
-        && e.kind() != std::io::ErrorKind::BrokenPipe
-    {
-        eprintln!("rcloc: {e}");
-        return ExitCode::FAILURE;
-    }
-    ExitCode::SUCCESS
+    output::render(&view, cli.output)?;
+    Ok(ExitCode::SUCCESS)
 }

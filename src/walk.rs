@@ -5,11 +5,14 @@ use std::{
     collections::HashMap,
     fs::File,
     io::Read,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
-use ignore::{WalkBuilder, WalkState, overrides::OverrideBuilder};
+use ignore::{
+    DirEntry, WalkBuilder, WalkState,
+    overrides::{Override, OverrideBuilder},
+};
 
 use crate::{
     counter::{self, Stats},
@@ -89,17 +92,17 @@ impl Drop for Worker<'_> {
 }
 
 impl Worker<'_> {
-    fn note_unknown(&mut self, path: &std::path::Path) {
+    fn note_unknown(&mut self, path: &Path) {
         self.local.unknown += 1;
         *self.local.unknown_kinds.entry(kind(path)).or_default() += 1;
     }
 
-    fn note_binary(&mut self, path: &std::path::Path) {
+    fn note_binary(&mut self, path: &Path) {
         self.local.binary += 1;
         *self.local.binary_kinds.entry(kind(path)).or_default() += 1;
     }
 
-    fn visit(&mut self, entry: ignore::DirEntry) {
+    fn visit(&mut self, entry: DirEntry) {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             return;
         }
@@ -169,7 +172,7 @@ fn has_nul(buf: &[u8]) -> bool {
 }
 
 /// `.png` for `logo.PNG`; the whole name for files without an extension.
-fn kind(path: &std::path::Path) -> String {
+fn kind(path: &Path) -> String {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy())
@@ -180,10 +183,105 @@ fn kind(path: &std::path::Path) -> String {
     }
 }
 
+/// A path given on the command line.
+struct Root {
+    path: PathBuf,
+    canonical: PathBuf,
+}
+
+/// Decides which entries the walker visits.
+struct Filter {
+    /// The given paths, without duplicates.
+    roots: Vec<Root>,
+    /// Canonical paths of roots that lie inside another root. The outer walk
+    /// skips them, so their files are only counted by their own walk.
+    nested: Vec<PathBuf>,
+    excludes: Override,
+}
+
+impl Filter {
+    fn new(paths: &[PathBuf], excludes: Override) -> Self {
+        let mut roots: Vec<Root> = Vec::new();
+        for path in paths {
+            let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
+            if roots.iter().all(|r| r.canonical != canonical) {
+                roots.push(Root {
+                    path: path.clone(),
+                    canonical,
+                });
+            }
+        }
+        let nested = roots
+            .iter()
+            .map(|r| &r.canonical)
+            .filter(|c| {
+                roots
+                    .iter()
+                    .any(|o| o.canonical != **c && c.starts_with(&o.canonical))
+            })
+            .cloned()
+            .collect();
+        Filter {
+            roots,
+            nested,
+            excludes,
+        }
+    }
+
+    fn keep(&self, entry: &DirEntry) -> bool {
+        // Never descend into VCS metadata, even with --hidden.
+        if matches!(
+            entry.file_name().to_str(),
+            Some(".git" | ".hg" | ".svn" | ".jj")
+        ) {
+            return false;
+        }
+        // Paths given explicitly are always walked.
+        if entry.depth() == 0 || (self.nested.is_empty() && self.excludes.is_empty()) {
+            return true;
+        }
+
+        let path = entry.path();
+        let Some(full) = self.canonical(path, entry.depth()) else {
+            return true;
+        };
+        if self.nested.contains(&full) {
+            return false;
+        }
+        // Globs match relative to any root containing the entry, or against
+        // the path as it was given (`rcloc a b -e b/vendor`).
+        let is_dir = entry.file_type().is_some_and(|t| t.is_dir());
+        let excluded = |p: &Path| self.excludes.matched(p, is_dir).is_ignore();
+        !excluded(path)
+            && !self
+                .roots
+                .iter()
+                .filter_map(|r| full.strip_prefix(&r.canonical).ok())
+                .any(excluded)
+    }
+
+    /// `path`, found `depth` levels below its root, with the root made canonical.
+    fn canonical(&self, path: &Path, depth: usize) -> Option<PathBuf> {
+        let root = path.ancestors().nth(depth)?;
+        let root = self.roots.iter().find(|r| r.path == root)?;
+        Some(root.canonical.join(path.strip_prefix(&root.path).ok()?))
+    }
+}
+
 pub fn run(opts: &Options) -> Report {
-    let mut builder = WalkBuilder::new(&opts.paths[0]);
-    for p in &opts.paths[1..] {
-        builder.add(p);
+    // Rooted at "." so globs are matched against exactly the paths we pass in.
+    let mut excludes = OverrideBuilder::new(".");
+    for g in &opts.excludes {
+        if let Err(e) = excludes.add(&format!("!{g}")) {
+            eprintln!("rcloc: bad exclude glob '{g}': {e}");
+            std::process::exit(2);
+        }
+    }
+    let filter = Filter::new(&opts.paths, excludes.build().expect("valid overrides"));
+
+    let mut builder = WalkBuilder::new(&filter.roots[0].path);
+    for r in &filter.roots[1..] {
+        builder.add(&r.path);
     }
     builder
         .hidden(!opts.hidden)
@@ -195,24 +293,7 @@ pub fn run(opts: &Options) -> Report {
         .git_exclude(!opts.no_ignore)
         .ignore(!opts.no_ignore)
         .parents(!opts.no_ignore);
-    // Never descend into VCS metadata, even with --hidden.
-    builder.filter_entry(|e| {
-        !matches!(
-            e.file_name().to_str(),
-            Some(".git" | ".hg" | ".svn" | ".jj")
-        )
-    });
-
-    if !opts.excludes.is_empty() {
-        let mut ob = OverrideBuilder::new(&opts.paths[0]);
-        for g in &opts.excludes {
-            if let Err(e) = ob.add(&format!("!{g}")) {
-                eprintln!("rcloc: bad exclude glob '{g}': {e}");
-                std::process::exit(2);
-            }
-        }
-        builder.overrides(ob.build().expect("valid overrides"));
-    }
+    builder.filter_entry(move |e| filter.keep(e));
 
     let shared = Arc::new(Mutex::new(Report::new()));
     builder.build_parallel().run(|| {

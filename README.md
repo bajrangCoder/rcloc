@@ -83,6 +83,8 @@ rcloc --languages              # every supported language and its extensions
 | `--skipped` | List skipped files by extension |
 | `--no-color` | Plain output (also honours `NO_COLOR`) |
 
+Exclude globs match relative to each path you pass (`rcloc a b -e 'vendor/**'` skips both `a/vendor` and `b/vendor`) or as typed (`-e b/vendor` skips only that one). Overlapping paths (`rcloc src src/main.rs`) are counted once.
+
 Colors are only used when writing to a terminal. Piped output is always plain.
 
 ### Skipped files
@@ -154,7 +156,7 @@ The same file also holds the detection rules: binary extensions, wrapper suffixe
 ## Development
 
 ```bash
-cargo test                     # classifier, detection and table-integrity tests
+cargo test                     # classifier, detection, table-integrity and CLI tests
 cargo clippy --all-targets
 cargo build --release
 ```
@@ -168,6 +170,7 @@ cargo build --release
 | `src/walk.rs` | Parallel directory walk and per-thread totals |
 | `src/output.rs` | Table, JSON, CSV and Markdown output |
 | `src/main.rs` | Command-line options |
+| `tests/cli.rs` | End-to-end tests of the built binary |
 
 ## Roadmap
 
