@@ -2,7 +2,9 @@
 name = "rcloc"
 version = "0.1.0"
 edition = "2024"
-description = "A blazingly fast, good-looking cloc alternative"
+description = "A fast line counter for source code"
+repository = "https://github.com/bajrangCoder/rcloc"
+readme = "README.md"
 
 [dependencies]
 clap = { version = "4.5.50", features = ["derive"] }
